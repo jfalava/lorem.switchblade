@@ -1,0 +1,58 @@
+namespace lorem_ipsum
+
+test "counts are exact" (seed: u64, mut random: std.Tape) {
+    let count = 1 + random.pick(40)
+    let words = Writer.new(random.draw<u64>())
+    words.words(count, false)
+    assert words.out.split(" ").len() == count
+
+    let sentences = Writer.new(random.draw<u64>())
+    sentences.sentences(count)
+    assert sentences.out.split(". ").len() == count && sentences.out.ends_with(".")
+
+    let paragraphs = Writer.new(random.draw<u64>())
+    paragraphs.paragraphs(count)
+    let parts = paragraphs.out.split("\n\n")
+    assert parts.len() == count
+    for part in parts {
+        let n = part.split(". ").len()
+        assert n >= 4 && n <= 8
+        for sentence in part.split(". ") {
+            let length = sentence.split(" ").len()
+            assert length >= 4 && length <= 16
+            assert sentence.byte(0) >= 'A' && sentence.byte(0) <= 'Z'
+        }
+    }
+}
+
+test "a word never repeats back to back" (seed: u64, mut random: std.Tape) {
+    let w = Writer.new(random.draw<u64>())
+    w.words(200, false)
+    let words = w.out.split(" ")
+    for i in 1..words.len() { assert words[i] != words[i - 1] }
+}
+
+test "a count defaults to 1 and rejects anything outside the limit" {
+    assert parse_count("", 50) == .Ok(1)
+    assert parse_count(" 7 ", 50) == .Ok(7)
+    assert parse_count("50", 50) == .Ok(50)
+    for text in ["0", "51", "-3", "2.5", "3 words", "ten", "99999999999999999999999"] {
+        assert parse_count(text, 50) == .Err("Enter a number from 1 to 50")
+    }
+}
+
+test "Markdown lists never touch, so they stay separate" {
+    let lists: u64 = 0
+    for seed in 0..200u64 {
+        let w = Writer.new(seed)
+        w.document(.Markdown)
+        let after_list = false
+        for block in w.out.split("\n\n") {
+            let list = block.starts_with("- ") || block.starts_with("1. ")
+            assert !(list && after_list)
+            if list { lists += 1 }
+            after_list = list
+        }
+    }
+    assert lists > 0
+}

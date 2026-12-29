@@ -1,0 +1,138 @@
+/// Random lorem ipsum text: words, sentences, paragraphs and whole documents. No Switchblade
+/// services here, so the same seed always gives the same text.
+namespace lorem_ipsum
+
+priv const WORDS: [str; 62] = [
+    "ad", "adipisicing", "aliqua", "aliquip", "amet", "anim", "aute", "cillum", "commodo",
+    "consectetur", "consequat", "culpa", "cupidatat", "deserunt", "do", "dolor", "dolore", "duis",
+    "ea", "eiusmod", "elit", "enim", "esse", "est", "et", "eu", "ex", "excepteur", "exercitation",
+    "fugiat", "id", "in", "incididunt", "ipsum", "irure", "labore", "laboris", "laborum", "lorem",
+    "magna", "minim", "mollit", "nisi", "non", "nostrud", "nulla", "occaecat", "officia",
+    "pariatur", "proident", "qui", "quis", "reprehenderit", "sint", "sit", "sunt", "tempor",
+    "ullamco", "ut", "velit", "veniam", "voluptate",
+]
+
+@derive(Copy)
+pub enum Markup {
+    Markdown
+    Html
+}
+
+/// Builds text in one buffer, because each extra copy costs fuel.
+pub struct Writer {
+    pub rng: std.rand.Rng
+    pub last: u64 = 0
+    pub out: str = ""
+}
+
+pub fn Writer.new(seed: u64) -> Writer { Writer { rng: std.rand.seeded(seed) } }
+
+/// A random number from `lo` to `hi`, both included.
+pub fn Writer.between(mut w: Writer, lo: u64, hi: u64) -> u64 { lo + w.rng.below(hi - lo + 1) }
+
+/// Add a random word that differs from the one before it.
+pub fn Writer.word(mut w: Writer, capital: bool) {
+    w.last = (w.last + 1 + w.rng.below(WORDS.len() - 1)) % WORDS.len()
+    let word = WORDS[w.last]
+    if capital {
+        w.out.push(std.text.upper(word[0..1]))
+        w.out.push(word[1..word.len()])
+    } else {
+        w.out.push(word)
+    }
+}
+
+pub fn Writer.words(mut w: Writer, count: u64, capital: bool) {
+    for i in 0..count {
+        if i > 0 { w.out.push(" ") }
+        w.word(capital && i == 0)
+    }
+}
+
+pub fn Writer.sentence(mut w: Writer) {
+    let count = w.between(4, 16)
+    w.words(count, true)
+    w.out.push(".")
+}
+
+pub fn Writer.sentences(mut w: Writer, count: u64) {
+    for i in 0..count {
+        if i > 0 { w.out.push(" ") }
+        w.sentence()
+    }
+}
+
+pub fn Writer.paragraphs(mut w: Writer, count: u64) {
+    for i in 0..count {
+        if i > 0 { w.out.push("\n\n") }
+        let sentences = w.between(4, 8)
+        w.sentences(sentences)
+    }
+}
+
+/// A sentence with one word inside it wrapped in `open` and `close`.
+pub fn Writer.emphasized(mut w: Writer, open: str, close: str) {
+    let before = w.between(1, 7)
+    let after = w.between(2, 8)
+    w.words(before, true)
+    w.out.push(" $open")
+    w.word(false)
+    w.out.push("$close ")
+    w.words(after, false)
+    w.out.push(".")
+}
+
+pub fn Writer.heading(mut w: Writer, markup: Markup) {
+    let level = w.between(2, 3)
+    let count = w.between(2, 5)
+    w.out.push(if markup is .Html { "<h$level>" } else if level == 2 { "## " } else { "### " })
+    w.words(count, true)
+    if markup is .Html { w.out.push("</h$level>") }
+}
+
+pub fn Writer.list(mut w: Writer, markup: Markup) {
+    let ordered = w.rng.below(2) == 0
+    let items = w.between(3, 5)
+    let tag = if ordered { "ol" } else { "ul" }
+    if markup is .Html { w.out.push("<$tag>\n") }
+    for i in 1..=items {
+        w.out.push(if markup is .Html { "  <li>" } else if ordered { "$i. " } else { "- " })
+        let count = w.between(3, 6)
+        w.words(count, true)
+        if markup is .Html { w.out.push("</li>\n") } else if i < items { w.out.push("\n") }
+    }
+    if markup is .Html { w.out.push("</$tag>") }
+}
+
+pub fn Writer.quote(mut w: Writer, markup: Markup) {
+    w.out.push(if markup is .Html { "<blockquote>\n  <p>" } else { "> " })
+    w.sentence()
+    if markup is .Html { w.out.push("</p>\n</blockquote>") }
+}
+
+pub fn Writer.paragraph(mut w: Writer, markup: Markup) {
+    let html = markup is .Html
+    if html { w.out.push("<p>") }
+    match w.rng.below(3) {
+        0 => w.sentence(),
+        1 => w.emphasized(if html { "<strong>" } else { "**" }, if html { "</strong>" } else { "**" }),
+        _ => w.emphasized(if html { "<em>" } else { "*" }, if html { "</em>" } else { "*" }),
+    }
+    if html { w.out.push("</p>") }
+}
+
+/// A heading, then two to seven blocks: mostly paragraphs, with some lists and quotes. A list never
+/// follows a list, because Markdown would join the two into one.
+pub fn Writer.document(mut w: Writer, markup: Markup) {
+    w.heading(markup)
+    let blocks = w.between(2, 7)
+    let after_list = false
+    for _ in 0..blocks {
+        w.out.push("\n\n")
+        let kind = w.rng.below(5)
+        if kind == 0 && !after_list { w.list(markup) }
+        else if kind == 1 { w.quote(markup) }
+        else { w.paragraph(markup) }
+        after_list = kind == 0 && !after_list
+    }
+}

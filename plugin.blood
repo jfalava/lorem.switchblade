@@ -1,0 +1,65 @@
+/// Switchblade commands: each one copies freshly generated text. "Generate with AI" is a `prompt`
+/// command that Switchblade runs itself, so it lives only in `switchblade.toml`.
+namespace lorem_ipsum
+
+/// Switchblade stops a plugin that spends too much fuel in one event. These limits keep the
+/// largest request of each kind inside that budget.
+priv const MAX_WORDS: u64 = 1000
+priv const MAX_SENTENCES: u64 = 500
+priv const MAX_PARAGRAPHS: u64 = 100
+
+priv fn parse_count(text: str, max: u64) -> Result<u64, str> {
+    let input = std.text.trim(text)
+    if input.is_empty() { return .Ok(1) }
+    let count: Option<u64> = try std.num.parse_u64(input)
+    match count {
+        .Some(n) if n >= 1 && n <= max => .Ok(n),
+        _ => .Err("Enter a number from 1 to $max"),
+    }
+}
+
+/// Write what `command` asks for and return the message that says what was copied.
+priv fn generate(mut w: Writer, command: str, arg: str) -> Result<str, str> {
+    let (unit, max) = match command {
+        "words" => ("word", MAX_WORDS),
+        "sentences" => ("sentence", MAX_SENTENCES),
+        "paragraphs" => ("paragraph", MAX_PARAGRAPHS),
+        "html" => {
+            w.document(.Html)
+            return .Ok("Copied an HTML document")
+        }
+        "markdown" => {
+            w.document(.Markdown)
+            return .Ok("Copied a Markdown document")
+        }
+        _ => return .Err("Unknown command $command"),
+    }
+    match parse_count(arg, max) {
+        .Err(message) => .Err(message),
+        .Ok(count) => {
+            match unit {
+                "word" => w.words(count, false),
+                "sentence" => w.sentences(count),
+                _ => w.paragraphs(count),
+            }
+            .Ok(if count == 1 { "Copied 1 $unit" } else { "Copied $count ${unit}s" })
+        }
+    }
+}
+
+pub fn run(ctx: plugin.InitContext) needs { std.sys.Random, plugin.Clipboard, plugin.Notify } {
+    let .Command { name, arg } = ctx.trigger else { return }
+    let seed: Option<u64> = try std.rand.below(std.u64.MAX)
+    let .Some(start) = seed else {
+        plugin.Notify.toast("Couldn't read random bytes")
+        return
+    }
+    let w = Writer.new(start)
+    match generate(mut w, name, arg) {
+        .Err(message) => plugin.Notify.toast(message),
+        .Ok(copied) => match try plugin.Clipboard.copy(w.out) {
+            .Ok(_) => plugin.Notify.toast(copied),
+            .Err(err) => plugin.Notify.toast(err.message("Couldn't copy to the clipboard")),
+        },
+    }
+}

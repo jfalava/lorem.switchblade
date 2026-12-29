@@ -1,0 +1,4 @@
+.build/
+.blood/
+plugin.wasm
+.amp/portals/

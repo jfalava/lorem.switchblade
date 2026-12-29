@@ -1,0 +1,75 @@
+schema = 2
+abi = 1
+slug = "lorem-ipsum"
+title = "Lorem Ipsum"
+version = "0.1.0"
+icon = "doc.text"
+tint = "purple"
+wasm = "plugin.wasm"
+
+[capabilities]
+clipboard = "write"
+notify = true
+
+[[commands]]
+name = "words"
+title = "Generate Words"
+mode = "no-view"
+keywords = ["lorem", "ipsum", "placeholder", "filler", "text"]
+
+[[commands.arguments]]
+name = "count"
+placeholder = "No. of words (1)"
+optional = true
+
+[[commands]]
+name = "paragraphs"
+title = "Generate Paragraphs"
+mode = "no-view"
+keywords = ["lorem", "ipsum", "placeholder", "filler", "text"]
+
+[[commands.arguments]]
+name = "count"
+placeholder = "No. of paragraphs (1)"
+optional = true
+
+[[commands]]
+name = "sentences"
+title = "Generate Sentences"
+mode = "no-view"
+keywords = ["lorem", "ipsum", "placeholder", "filler", "text"]
+
+[[commands.arguments]]
+name = "count"
+placeholder = "No. of sentences (1)"
+optional = true
+
+[[commands]]
+name = "html"
+title = "Generate HTML"
+mode = "no-view"
+keywords = ["lorem", "ipsum", "placeholder", "filler", "text"]
+
+[[commands]]
+name = "markdown"
+title = "Generate Markdown"
+mode = "no-view"
+keywords = ["lorem", "ipsum", "placeholder", "filler", "text", "md"]
+
+[[commands]]
+name = "ai"
+title = "Generate with AI"
+mode = "result"
+prompt = """
+Write placeholder text about a topic: two to five short paragraphs, separated by blank lines.
+Be brief and casual. Don't write in the first person, and don't say what the topic is.
+Reply with only the paragraphs: no title, no introduction and no Markdown.
+
+If no topic follows, pick a random one and keep every paragraph about it.
+Topic: {topic}"""
+keywords = ["lorem", "ipsum", "placeholder", "filler", "text"]
+
+[[commands.arguments]]
+name = "topic"
+placeholder = "Any topic"
+optional = true
